@@ -44,7 +44,7 @@ ARG BW_CLI_SHA256="bfc7643cbc20f970bf04b994f96489703fcf77217a2384f1743e43848363b
 # archive stayed in a layer of its own even after it was deleted (shoutrrr's
 # tarball), a chmod in a later step stored a second copy of the binary
 # (supercronic), and unzip was installed for a single use.
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS fetch
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS fetch
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl unzip && \
@@ -79,7 +79,7 @@ RUN base="https://github.com/bitwarden/clients/releases/download/cli-v${BW_CLI_V
     unzip bw.zip bw && \
     chmod 755 bw
 
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 # The image's own version. ARG so a release build can stamp it
 # (--build-arg IMAGE_VERSION=...), with the pinned value as the default, the
