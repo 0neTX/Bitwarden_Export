@@ -84,7 +84,7 @@ FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1
 # The image's own version. ARG so a release build can stamp it
 # (--build-arg IMAGE_VERSION=...), with the pinned value as the default, the
 # same way BW_CLI_VERSION and SHOUTRRR_VERSION do below.
-ARG IMAGE_VERSION="2.00"
+ARG IMAGE_VERSION="2.01"
 
 # Both sets of keys on purpose. "description" and "version" are what this image
 # has always published. The org.opencontainers.image.* ones are the standard
