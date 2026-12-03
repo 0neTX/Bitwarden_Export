@@ -11,12 +11,12 @@
 # every token issued by Gotify 3.0.0+ ("gtfya."/"gtfyc." prefix, ~50 chars).
 # The checksum is verified because this image handles a full vault; it comes
 # from the release's own checksums.txt and must be updated with the version.
-ARG SHOUTRRR_VERSION="0.25.0"
-ARG SHOUTRRR_SHA256="44028e84b65965d4819c9383b41f9246185e7b0f982480f7e7f3e7eafe0ea41b"
+ARG SHOUTRRR_VERSION="0.25.1"
+ARG SHOUTRRR_SHA256="4b8fe2c8f015cf167d5b1f8c4d7e820529cda89f3c531b2a0b548e0dac2855bf"
 
 # supercronic, for optional in-container cron scheduling (CRON env var).
-ARG SUPERCRONIC_VERSION="0.2.51"
-ARG SUPERCRONIC_SHA256="cc232108374e8e2b537045f2d5eaa1229f619db314c3ba6a14d38b35dc0aa123"
+ARG SUPERCRONIC_VERSION="0.2.52"
+ARG SUPERCRONIC_SHA256="e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f"
 
 # The Bitwarden CLI.
 # ARG so a build can override it (--build-arg BW_CLI_VERSION=...), ENV so the
@@ -32,8 +32,8 @@ ARG SUPERCRONIC_SHA256="cc232108374e8e2b537045f2d5eaa1229f619db314c3ba6a14d38b35
 # is GitHub's own digest of the release asset (its "digest" field), and must
 # change together with BW_CLI_VERSION; a build of another version passes both,
 # as the dev CD does.
-ARG BW_CLI_VERSION="2026.11.0"
-ARG BW_CLI_SHA256="bfc7643cbc20f970bf04b994f96489703fcf77217a2384f1743e43848363b0ba"
+ARG BW_CLI_VERSION="2026.11.1"
+ARG BW_CLI_SHA256="4c074b8d7a4365075d6628a224f65f29e6797d806b0896850973997464346622"
 
 # Pinned by digest, so the base cannot change between two builds of the same
 # commit. Dependabot proposes a new digest when Ubuntu republishes 24.04 with
@@ -44,7 +44,7 @@ ARG BW_CLI_SHA256="bfc7643cbc20f970bf04b994f96489703fcf77217a2384f1743e43848363b
 # archive stayed in a layer of its own even after it was deleted (shoutrrr's
 # tarball), a chmod in a later step stored a second copy of the binary
 # (supercronic), and unzip was installed for a single use.
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS fetch
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS fetch
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl unzip && \
@@ -79,12 +79,12 @@ RUN base="https://github.com/bitwarden/clients/releases/download/cli-v${BW_CLI_V
     unzip bw.zip bw && \
     chmod 755 bw
 
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 # The image's own version. ARG so a release build can stamp it
 # (--build-arg IMAGE_VERSION=...), with the pinned value as the default, the
 # same way BW_CLI_VERSION and SHOUTRRR_VERSION do below.
-ARG IMAGE_VERSION="2.00"
+ARG IMAGE_VERSION="2.01"
 
 # Both sets of keys on purpose. "description" and "version" are what this image
 # has always published. The org.opencontainers.image.* ones are the standard
