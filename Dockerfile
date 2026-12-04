@@ -18,6 +18,11 @@ ARG SHOUTRRR_SHA256="4b8fe2c8f015cf167d5b1f8c4d7e820529cda89f3c531b2a0b548e0dac2
 ARG SUPERCRONIC_VERSION="0.2.52"
 ARG SUPERCRONIC_SHA256="e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f"
 
+# infisical CLI, fetched as the official .deb in the fetch stage and checked
+# against INFISICAL_SHA256 before unpacking only the binary.
+ARG INFISICAL_VERSION="0.45.18"
+ARG INFISICAL_SHA256="1ba2cdfd25be5b72da0c8ba364ff562177ced6cf3397741fa2176bc3e6e4e116"
+
 # The Bitwarden CLI.
 # ARG so a build can override it (--build-arg BW_CLI_VERSION=...), ENV so the
 # version stays readable in the image. The default is the pinned, tested one.
@@ -79,6 +84,15 @@ RUN base="https://github.com/bitwarden/clients/releases/download/cli-v${BW_CLI_V
     unzip bw.zip bw && \
     chmod 755 bw
 
+ARG INFISICAL_VERSION
+ARG INFISICAL_SHA256
+ADD https://artifacts-cli.infisical.com/deb/pool/stable/i/in/infisical_${INFISICAL_VERSION}_linux_amd64.deb infisical.deb
+RUN echo "${INFISICAL_SHA256}  infisical.deb" | sha256sum -c - && \
+    dpkg-deb -x infisical.deb /tmp/infisical_pkg && \
+    mv /tmp/infisical_pkg/usr/bin/infisical infisical && \
+    chmod 755 infisical && \
+    rm -rf /tmp/infisical_pkg infisical.deb
+
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 # The image's own version. ARG so a release build can stamp it
@@ -137,27 +151,12 @@ ARG DEBIAN_FRONTEND=noninteractive
 # is on; the gnupg metapackage would add dirmngr (a network service), gpgsm and
 # the LDAP and SASL libraries, none of which is used.
 #
-# The Infisical installer is fetched to a file instead of piped into bash: the
-# old Cloudsmith endpoint now answers 404, and in a pipeline curl's failure was
-# swallowed (no pipefail under /bin/sh), so bash ran an empty script, exited 0,
-# and the build died two lines later on a misleading "package not found".
 # apt-get upgrade applies the Ubuntu security fixes published since the base
 # image was built: about two thirds of the vulnerabilities a scan found in it
 # had one. --no-install-recommends and no wget keep out what nothing here uses.
 RUN apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends bash curl jq procps ca-certificates tzdata gpg gpg-agent && \
-    curl -fsSL 'https://artifacts-cli.infisical.com/setup.deb.sh' \
-        -o /tmp/infisical-setup.sh && \
-    bash /tmp/infisical-setup.sh && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends infisical && \
-    # The Infisical installer pulls in the whole gnupg suite to import its
-    # repository key; apt then checks that repository against a key file. Only
-    # gpg and gpg-agent are used here, so the rest goes again.
-    apt-mark manual gpg gpg-agent && \
-    apt-get purge -y gnupg dirmngr gpgsm gpg-wks-client gnupg-utils keyboxd gnupg-l10n && \
-    apt-get autoremove -y && \
     echo "**** cleanup ****" && \
     apt-get clean && \
     rm -rf \
@@ -174,6 +173,7 @@ WORKDIR /app
 COPY --from=fetch /fetch/shoutrrr /fetch/shoutrrr-LICENSE.md /app/
 COPY --from=fetch /fetch/supercronic /usr/local/bin/supercronic
 COPY --from=fetch /fetch/bw /usr/local/bin/bw
+COPY --from=fetch /fetch/infisical /usr/local/bin/infisical
 # The CLI version stays readable in the image.
 ARG BW_CLI_VERSION
 ENV BW_CLI_VERSION="${BW_CLI_VERSION}"
