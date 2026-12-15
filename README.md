@@ -239,6 +239,7 @@ With [several vaults](#several-vaults), these go in each vault's own variables (
 | `ATTACHMENTS_PATH` | `/var/attachments/` | Where the attachments are written, same condition. |
 | `KEEP_LAST_BACKUPS` | keep everything | Keep only the N newest export folders, delete the rest. See [Retention](#retention). |
 | `KEEP_GFS` | — | Keep the newest export of each recent day, week, month and year, e.g. `7d:4w:6m`. Can be combined with `KEEP_LAST_BACKUPS`. See [Retention](#retention). |
+| `SKIP_IF_UNCHANGED` | `false` | `true` skips writing a new backup (and rotating old ones) when vault items, organizations and export settings match the previous successful run (stored in `.bw-export-last-hash` inside `OUTPUT_PATH`). |
 
 #### Encryption and permissions
 

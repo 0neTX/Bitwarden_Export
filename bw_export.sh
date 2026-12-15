@@ -234,6 +234,22 @@ case "${BACKUP_PERMISSIONS,,}" in
 esac
 
 # Check if required parameters has beed proviced.
+skip_if_unchanged=0
+case "${SKIP_IF_UNCHANGED:-}" in
+    "" | false | FALSE | no | NO | off | OFF | 0) ;;
+    true | TRUE | yes | YES | on | ON | 1) skip_if_unchanged=1 ;;
+    *)
+        case "${SKIP_IF_UNCHANGED,,}" in
+            false | no | off | 0) ;;
+            true | yes | on | 1) skip_if_unchanged=1 ;;
+            *)
+                log_error "SKIP_IF_UNCHANGED must be true or false, not \"${SKIP_IF_UNCHANGED}\"."
+                params_validated=-1
+                ;;
+        esac
+        ;;
+esac
+
 if [[ $params_validated != 0 ]]; then
     log_error "The configuration is not valid, so nothing was exported. See the errors above."
     exit 1
@@ -267,6 +283,7 @@ retention_text=""
 [[ -n ${KEEP_LAST_BACKUPS} ]] && retention_text="last ${KEEP_LAST_BACKUPS} (KEEP_LAST_BACKUPS)"
 [[ -n ${KEEP_GFS} ]] && retention_text="${retention_text:+$retention_text and }${KEEP_GFS} (KEEP_GFS)"
 log_info "Retention: ${retention_text:-off, every backup is kept}"
+[[ $skip_if_unchanged -eq 1 ]] && log_info "Deduplication: skip export when vault is unchanged (SKIP_IF_UNCHANGED)"
 
 session_closed=0
 
@@ -376,6 +393,59 @@ fi
 rm -f "$cli_err"
 #Export the session key as an env variable (needed by BW CLI)
 export BW_SESSION="$session_key"
+
+# When SKIP_IF_UNCHANGED is enabled, fingerprint the synced vault items,
+# organizations and export settings. If it matches the last successful run and
+# at least one backup folder still exists in $save_folder, skip writing a
+# duplicate backup and avoid rotating older backups out.
+compute_vault_fingerprint() {
+    local items_json orgs_json pw_hash config_sig payload
+    items_json=$(bw list items 2>/dev/null) || return 1
+    if [[ $organizations_none -eq 1 ]]; then
+        orgs_json='[]'
+    else
+        orgs_json=$(bw list organizations 2>/dev/null) || return 1
+    fi
+    if [[ -n $password1 ]]; then
+        pw_hash=$(printf '%s' "$password1" | sha256sum | awk '{print $1}')
+    else
+        pw_hash="none"
+    fi
+    config_sig="pw=${pw_hash}|att_enc=${attachments_encryption}|orgs=${BW_ORGANIZATIONS_LIST:-}|priv=${backup_private}"
+    payload=$(jq -c -n \
+        --arg cfg "$config_sig" \
+        --argjson items "$items_json" \
+        --argjson orgs "$orgs_json" \
+        '{
+            cfg: $cfg,
+            items: ($items | map({id, revisionDate, organizationId, attachments: ((.attachments // []) | map({id, fileName, size}))}) | sort_by(.id)),
+            orgs: ($orgs | map({id, name, status, type}) | sort_by(.id))
+        }' 2>/dev/null) || return 1
+    printf '%s' "$payload" | sha256sum | awk '{print $1}'
+}
+
+vault_fingerprint=""
+hash_file="${save_folder%/}/.bw-export-last-hash"
+if [[ $skip_if_unchanged -eq 1 ]]; then
+    if vault_fingerprint=$(compute_vault_fingerprint); then
+        if [[ -f "$hash_file" ]] && compgen -G "${save_folder%/}/[0-9]*-bw-export" >/dev/null; then
+            prev_hash=$(<"$hash_file")
+            if [[ -n "$prev_hash" ]] && [[ "$vault_fingerprint" == "$prev_hash" ]]; then
+                log_info "Vault unchanged since last backup; skipping export."
+                echo
+                echo "----- Summary -----"
+                echo "Duration: $((SECONDS - run_started))s"
+                echo "Status: unchanged (skipped)"
+                echo "-------------------"
+                log_info "Export finished successfully."
+                exit 0
+            fi
+        fi
+    else
+        log_warn "Could not compute vault fingerprint for SKIP_IF_UNCHANGED; running full export."
+        vault_fingerprint=""
+    fi
+fi
 
 #Check if the user has decided to enter a password or save unencrypted
 log_info "Performing vault exports..."
@@ -853,6 +923,13 @@ fi
 if [[ $retention_failed -ne 0 ]]; then
     log_error "The backup is complete, but old backups were not rotated."
     exit 1
+fi
+
+if [[ $skip_if_unchanged -eq 1 ]] && [[ -n "$vault_fingerprint" ]]; then
+    printf '%s\n' "$vault_fingerprint" > "$hash_file"
+    if [[ $backup_private -eq 1 ]]; then
+        chmod 600 "$hash_file" 2>/dev/null || true
+    fi
 fi
 
 log_info "Export finished successfully."
