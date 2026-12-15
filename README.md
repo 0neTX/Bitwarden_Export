@@ -196,6 +196,8 @@ Old backups deleted: 1
 
 The Bitwarden CLI cannot export items in your **Trash** or your **password history**, so neither is included.
 
+To verify or restore a backup, see [Restoring a Backup](docs/RESTORE.md).
+
 ## Configuration
 
 Everything is set through environment variables. Only the three credentials are required; every other variable has a default that works, and the tables below give it.
