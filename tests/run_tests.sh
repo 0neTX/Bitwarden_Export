@@ -22,7 +22,7 @@ setup() {
         BW_ITEMS_FILE BW_ATTACHLOG BW_FAIL_ATTACH KEEP_LAST_BACKUPS \
         BW_FAIL_EXPORT BW_ORGANIZATIONS_LIST BW_FAIL_LIST EXP BW_EXPORT_NOFILE \
         BW_ORGS_JSON BW_DENY_EXPORT ENCRYPT_ATTACHMENTS KEEP_GFS TMPDIR \
-        BACKUP_PERMISSIONS BW_WRAP_DIR
+        BACKUP_PERMISSIONS BW_WRAP_DIR SKIP_IF_UNCHANGED
   rm -rf "$SP/sbx"; mkdir -p "$SP/sbx/out" "$SP/sbx/att"
   export BW_STATE="$SP/sbx/state" BW_CALLLOG="$SP/sbx/calls"
   : > "$BW_CALLLOG"
@@ -1001,6 +1001,51 @@ check "attachments named alike in one item are both kept" "$([ -f "$att/Dups/dup
 check "unique names keep their plain paths" "$([ -f "$att/Dups/other" ] && [ -f "$att/Unique/README" ]; echo $?)" "$(cd "$att" && find . -type f)"
 check "every attachment asked for by its ID" "$([ "$(grep -c $'^ATTACHMENT\t' "$SP/sbx/attach")" = 6 ] && ! grep -q 'get attachment scan.pdf\|get attachment dup.txt' "$SP/sbx/calls"; echo $?)" "$(grep '^bw get attachment' "$SP/sbx/calls")"
 check "summary counts six" "$(grep -q '^Attachments: 6 saved, 0 failed (unencrypted)$' "$SP/sbx/output"; echo $?)" "$(grep '^Attachments' "$SP/sbx/output")"
+
+echo "=== T61: invalid SKIP_IF_UNCHANGED is refused before touching the CLI ==="
+setup ""
+export SKIP_IF_UNCHANGED=maybe
+rc=$(run)
+check "exit 1"         "$([ "$rc" = 1 ]; echo $?)" "rc=$rc"
+check "no bw calls"    "$([ ! -s "$SP/sbx/calls" ]; echo $?)" "$(cat "$SP/sbx/calls")"
+check "names variable" "$(grep -q 'SKIP_IF_UNCHANGED must be true or false' "$SP/sbx/output"; echo $?)" "$(cat "$SP/sbx/output")"
+
+echo "=== T62: SKIP_IF_UNCHANGED=true skips duplicate backup when vault is unchanged ==="
+setup ""
+export BW_REAL_PW=correct-pw SKIP_IF_UNCHANGED=true
+printf '%s' '[{"id":"item-1","name":"Login 1","revisionDate":"2026-12-01T00:00:00Z"}]' > "$SP/sbx/items.json"
+export BW_ITEMS_FILE="$SP/sbx/items.json"
+rc=$(run)
+check "first run exit 0"  "$([ "$rc" = 0 ]; echo $?)" "rc=$rc"
+check "hash file created" "$([ -s "$SP/sbx/out/.bw-export-last-hash" ]; echo $?)" "missing hash"
+check "one export dir"    "$([ "$(find "$SP/sbx/out" -maxdepth 1 -type d -name '*-bw-export' | wc -l)" = 1 ]; echo $?)" "$(find "$SP/sbx/out" -maxdepth 1 -type d)"
+
+: > "$SP/sbx/calls"
+rc=$(run)
+check "second run exit 0"    "$([ "$rc" = 0 ]; echo $?)" "rc=$rc"
+check "reports unchanged"    "$(grep -q 'Vault unchanged since last backup; skipping export' "$SP/sbx/output"; echo $?)" "$(cat "$SP/sbx/output")"
+check "still one export dir" "$([ "$(find "$SP/sbx/out" -maxdepth 1 -type d -name '*-bw-export' | wc -l)" = 1 ]; echo $?)" "$(find "$SP/sbx/out" -maxdepth 1 -type d)"
+check "bw export not called" "$(! grep -q '^bw export' "$SP/sbx/calls"; echo $?)" "$(grep '^bw export' "$SP/sbx/calls")"
+
+echo "=== T63: SKIP_IF_UNCHANGED=true runs a new backup when an item changes ==="
+printf '%s' '[{"id":"item-1","name":"Login 1","revisionDate":"2026-12-02T00:00:00Z"}]' > "$SP/sbx/items.json"
+sleep 1
+rc=$(run)
+check "third run exit 0"   "$([ "$rc" = 0 ]; echo $?)" "rc=$rc"
+check "two export dirs"    "$([ "$(find "$SP/sbx/out" -maxdepth 1 -type d -name '*-bw-export' | wc -l)" = 2 ]; echo $?)" "$(find "$SP/sbx/out" -maxdepth 1 -type d)"
+
+echo "=== T64: SKIP_IF_UNCHANGED=true runs a new backup when EXPORT_PASSWORD changes ==="
+export EXP="new-export-pw"
+sleep 1
+rc=$(run)
+check "fourth run exit 0"  "$([ "$rc" = 0 ]; echo $?)" "rc=$rc"
+check "three export dirs"  "$([ "$(find "$SP/sbx/out" -maxdepth 1 -type d -name '*-bw-export' | wc -l)" = 3 ]; echo $?)" "$(find "$SP/sbx/out" -maxdepth 1 -type d)"
+
+echo "=== T65: SKIP_IF_UNCHANGED=true does not skip if all backup folders were removed ==="
+rm -rf "$SP/sbx/out/"*-bw-export
+rc=$(run)
+check "fifth run exit 0"   "$([ "$rc" = 0 ]; echo $?)" "rc=$rc"
+check "recreated export"   "$([ "$(find "$SP/sbx/out" -maxdepth 1 -type d -name '*-bw-export' | wc -l)" = 1 ]; echo $?)" "$(find "$SP/sbx/out" -maxdepth 1 -type d)"
 
 echo
 echo "PASS=$pass FAIL=$fail"
