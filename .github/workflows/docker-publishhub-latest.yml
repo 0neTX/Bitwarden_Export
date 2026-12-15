@@ -76,3 +76,4 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
           repository: 0netx/bw-export
+          readme-filepath: ./docs/dockerhub.md
