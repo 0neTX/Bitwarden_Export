@@ -49,7 +49,7 @@ ARG BW_CLI_SHA256="4c074b8d7a4365075d6628a224f65f29e6797d806b0896850973997464346
 # archive stayed in a layer of its own even after it was deleted (shoutrrr's
 # tarball), a chmod in a later step stored a second copy of the binary
 # (supercronic), and unzip was installed for a single use.
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS fetch
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS fetch
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates curl unzip && \
@@ -93,7 +93,7 @@ RUN echo "${INFISICAL_SHA256}  infisical.deb" | sha256sum -c - && \
     chmod 755 infisical && \
     rm -rf /tmp/infisical_pkg infisical.deb
 
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # The image's own version. ARG so a release build can stamp it
 # (--build-arg IMAGE_VERSION=...), with the pinned value as the default, the
